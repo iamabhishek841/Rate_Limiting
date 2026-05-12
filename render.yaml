@@ -1,0 +1,42 @@
+services:
+  # 1. Redis for Rate Limiting
+  - type: redis
+    name: gateway-redis
+    plan: free
+    ipAllowList: [] # Internal access only
+
+  # 2. Backend Service
+  - type: web
+    name: backend-service
+    env: java
+    rootDir: backend-service
+    plan: free
+    buildCommand: ./mvnw clean install -DskipTests
+    startCommand: java -jar target/backend-service-0.0.1-SNAPSHOT.jar --server.port=$PORT
+    envVars:
+      - key: PORT
+        value: 8081
+
+  # 3. API Gateway
+  - type: web
+    name: api-gateway
+    env: java
+    rootDir: api-gateway
+    plan: free
+    buildCommand: ./mvnw clean install -DskipTests
+    startCommand: java -jar target/api-gateway-0.0.1-SNAPSHOT.jar --server.port=$PORT
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: BACKEND_URL
+        value: http://backend-service:8081/api/
+      - key: REDIS_HOST
+        fromService:
+          name: gateway-redis
+          type: redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          name: gateway-redis
+          type: redis
+          property: port
